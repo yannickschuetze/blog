@@ -12,9 +12,9 @@ const minutes = readingMinutes(post.body);
 ---
   <article class="col post">
     <header class="head">
-      <h1 class="display title">{post.title}</h1>
+      <h1 class="display title" style={`view-transition-name: post-title-${post.nr}`}>{post.title}</h1>
       <p class="caps meta">
-        <span class="nr">Nr. {post.nr}</span>
+        <span class="nr" style={`view-transition-name: post-nr-${post.nr}`}>Nr. {post.nr}</span>
         <a href={s.href}>{s.label}</a>
         <time datetime={post.dateIso}><span class="long">{fmtLong(post.date)}</span><span class="short">{fmtDate(post.date)}</span></time>
         <span>{minutes} Min.</span>

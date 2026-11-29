@@ -100,6 +100,11 @@
 .btn.primary { background: var(--ink); color: var(--ground); }
 .btn:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.15em; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: none; }
+/* Press feedback: the button settles into the page like a stamp. */
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .btn:active:not(:disabled) { transform: translateY(2px) rotate(-0.6deg); transition-duration: 60ms; }
+}
 .actions { display: flex; flex-wrap: wrap; gap: calc(var(--m) * 1.5); align-items: center; }
 
 /* Sticky save bar so publishing stays one thumb away while writing. */

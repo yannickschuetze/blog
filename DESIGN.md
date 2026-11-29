@@ -134,7 +134,7 @@ The present implementation is Astro (`src/styles/global.css` holds every token; 
 - Condensed uppercase display capitals against a calm sans for reading.
 - One centred 960px column on an 8px module.
 - Hand-drawn marks (dashed frame, tick, drawings) instead of icons or decoration.
-- Motion is a single hover wobble, never on load.
+- Motion answers the reader only: a hover wobble, a press on admin buttons, and one page-to-page move. Nothing plays on first visit or reload.
 
 ## Colors
 
@@ -245,7 +245,10 @@ Two columns under a 2px rule, 96px below the article: older post left, newer rig
 Every focusable element gets a 3px ink outline at 4px offset. The skip link is an ink block that drops in at the top-left on focus.
 
 ### Motion
-One gesture: a 420ms ease-in-out wobble (rotate to -1.6deg, then 1.1deg, then back) on drawings, the wordmark, index titles and pager titles when hovered or focused through their link. It runs only under `prefers-reduced-motion: no-preference` and never on load.
+- **Wobble:** a 420ms ease-in-out wobble (rotate to -1.6deg, then 1.1deg, then back) on drawings, the wordmark, index titles and pager titles when hovered or focused through their link.
+- **Navigation:** when the reader taps a post in an index or the pager, its title and Nr. travel into the post page, where the number lands as the -2deg stamp (440ms, `cubic-bezier(0.16, 1, 0.3, 1)`, cross-document view transitions). Only elements visible on both pages travel; everything else, ground included, cross-fades in 200ms, and every snapshot fade uses those same 200ms so nothing lingers. Between two posts the stamps cross-fade in place. Browsers without cross-document view transitions navigate plainly.
+- **Admin press:** admin buttons settle 2px down and -0.6deg on press (60ms in, 120ms out).
+- **Reduced motion:** under `prefers-reduced-motion: reduce` there is no wobble, no press and no travel; navigation is a 200ms cross-fade only.
 
 ## Do's and Don'ts
 
@@ -255,11 +258,11 @@ One gesture: a 420ms ease-in-out wobble (rotate to -1.6deg, then 1.1deg, then ba
 - **Do** give every post its number ("Nr. 14") in the index, on the post page and in the pager.
 - **Do** draw figures and diagrams in `currentColor` so they follow the ink.
 - **Do** keep a drawing placeholder visible, and say what belongs there, until the owner supplies the drawing.
-- **Do** keep the wobble small, on hover and focus only, and switched off for reduced motion.
+- **Do** keep motion small and tied to the reader's own hover, focus, press or tap, and remove movement under reduced motion.
 
 ### Don't:
 - **Don't** introduce white or tinted cards, a second accent colour, gradients or shadows.
 - **Don't** use icon fonts or glyph icons; marks are hand-drawn SVG in ink.
 - **Don't** set running text in the display face or titles in the sans.
 - **Don't** round corners outside code.
-- **Don't** animate anything on page load.
+- **Don't** animate anything that the reader did not start: no entrances on load or reload, no scroll-triggered motion.

@@ -123,7 +123,22 @@
       {
         "name": "wobble",
         "value": "420ms ease-in-out; keyframes rotate 0 -> -1.6deg (30%) -> 1.1deg (65%) -> 0",
-        "purpose": "Only motion in the system: drawings, wordmark, index and pager titles on hover or focus; gated by prefers-reduced-motion: no-preference; never on load."
+        "purpose": "Drawings, wordmark, index and pager titles on hover or focus; gated by prefers-reduced-motion: no-preference; never on load."
+      },
+      {
+        "name": "page-travel",
+        "value": "440ms cubic-bezier(0.16, 1, 0.3, 1); cross-document view transition groups",
+        "purpose": "The tapped post's title and Nr. travel between index or pager and the post page, where the number lands as the -2deg stamp. Only elements on screen on both pages travel; off under reduced motion."
+      },
+      {
+        "name": "page-fade",
+        "value": "200ms ease on ::view-transition-old(*) and ::view-transition-new(*)",
+        "purpose": "Page (ground included) and every snapshot cross-fade with equal timing so the sum stays full and nothing lingers; the only navigation motion under reduced motion."
+      },
+      {
+        "name": "press",
+        "value": "60ms in / 120ms out cubic-bezier(0.16, 1, 0.3, 1); translateY(2px) rotate(-0.6deg)",
+        "purpose": "Admin buttons settle like a stamp on press; gated by prefers-reduced-motion: no-preference."
       }
     ],
     "breakpoints": [
@@ -212,7 +227,7 @@
       "Condensed uppercase display capitals against a calm sans for reading.",
       "One centred 960px column on an 8px module.",
       "Hand-drawn marks (dashed frame, tick, drawings) instead of icons or decoration.",
-      "Motion is a single hover wobble, never on load."
+      "Motion answers the reader only: a hover wobble, a press on admin buttons, and one page-to-page move. Nothing plays on first visit or reload."
     ],
     "rules": [
       {
@@ -252,14 +267,14 @@
       "Do give every post its number (\"Nr. 14\") in the index, on the post page and in the pager.",
       "Do draw figures and diagrams in `currentColor` so they follow the ink.",
       "Do keep a drawing placeholder visible, and say what belongs there, until the owner supplies the drawing.",
-      "Do keep the wobble small, on hover and focus only, and switched off for reduced motion."
+      "Do keep motion small and tied to the reader's own hover, focus, press or tap, and remove movement under reduced motion."
     ],
     "donts": [
       "Don't introduce white or tinted cards, a second accent colour, gradients or shadows.",
       "Don't use icon fonts or glyph icons; marks are hand-drawn SVG in ink.",
       "Don't set running text in the display face or titles in the sans.",
       "Don't round corners outside code.",
-      "Don't animate anything on page load."
+      "Don't animate anything that the reader did not start: no entrances on load or reload, no scroll-triggered motion."
     ]
   }
 }
