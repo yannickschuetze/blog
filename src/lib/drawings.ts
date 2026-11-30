@@ -9,10 +9,13 @@ export const SLOTS = {
   projekte: { label: 'Projekte', idea: 'Etwas Gebautes: Werkzeug, Schrauben, eine halbfertige Maschine.', ratio: '4 / 3' },
   portrait: { label: 'Über mich', idea: 'Ein gezeichnetes Selbstporträt.', ratio: '1 / 1' },
   '404': { label: 'Seite nicht gefunden', idea: 'Etwas Verlorenes: eine leere Seite, ein Fragezeichen mit Beinen.', ratio: '1 / 1' },
+  'cutout-1': { label: 'Über mich · Ausschnitt 1', idea: 'Ein Papier-Ausschnitt, selbst gebastelt oder fotografiert, am besten freigestellt als PNG.', ratio: '1 / 1' },
+  'cutout-2': { label: 'Über mich · Ausschnitt 2', idea: 'Noch ein Ausschnitt: etwas, das du liebst.', ratio: '1 / 1' },
+  'cutout-3': { label: 'Über mich · Ausschnitt 3', idea: 'Der dritte Ausschnitt, gern etwas Kleines.', ratio: '1 / 1' },
 } as const;
 export type Slot = keyof typeof SLOTS;
 /** Display order (object keys that look like numbers would otherwise sort first). */
-export const SLOT_ORDER: Slot[] = ['home', 'geschichten', 'projekte', 'portrait', '404'];
+export const SLOT_ORDER: Slot[] = ['home', 'geschichten', 'projekte', 'portrait', 'cutout-1', 'cutout-2', 'cutout-3', '404'];
 
 export interface DrawingRef { src: string; alt: string }
 

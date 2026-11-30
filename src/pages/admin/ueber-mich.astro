@@ -3,34 +3,64 @@ import type { RowDataPacket } from 'mysql2';
 import AdminBase from '../../layouts/AdminBase.astro';
 import { csrfOk } from '../../lib/auth';
 import { db } from '../../lib/db';
+import { parseProfile, spotifyEmbed, getPageText } from '../../lib/about';
+
+const save = (slug: string, body: string, placeholder = 0) =>
+  db().query(
+    'INSERT INTO pages (slug, body, placeholder) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE body = VALUES(body), placeholder = VALUES(placeholder)',
+    [slug, body, placeholder],
+  );
 
 let saved = false;
+let error = '';
+let playlistInput: string | null = null;
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   if (!csrfOk(Astro.locals.session, form)) return new Response('Ungültige Anfrage. Lade die Seite neu.', { status: 403 });
-  const body = String(form.get('body') ?? '').replace(/\r\n/g, '\n').slice(0, 200_000);
-  const placeholder = form.get('placeholder') === 'on' ? 1 : 0;
-  await db().query(
-    "INSERT INTO pages (slug, body, placeholder) VALUES ('ueber-mich', ?, ?) ON DUPLICATE KEY UPDATE body = VALUES(body), placeholder = VALUES(placeholder)",
-    [body, placeholder],
-  );
-  saved = true;
+  const clean = (k: string, max: number) => String(form.get(k) ?? '').replace(/\r\n/g, '\n').slice(0, max);
+  const playlist = clean('playlist', 500).trim();
+  if (playlist && !spotifyEmbed(playlist)) {
+    error = 'Der Playlist-Link wird nicht erkannt. Kopiere ihn in Spotify über „Teilen → Link kopieren“; er beginnt mit https://open.spotify.com/.';
+    playlistInput = playlist;
+  } else {
+    await save('ueber-mich', clean('body', 200_000), form.get('placeholder') === 'on' ? 1 : 0);
+    await save('ueber-mich-steckbrief', clean('profile', 5_000));
+    await save('ueber-mich-playlist', playlist);
+    saved = true;
+  }
 }
 const [rows] = await db().query<RowDataPacket[]>("SELECT body, placeholder FROM pages WHERE slug = 'ueber-mich' LIMIT 1");
 const page = rows[0] ?? { body: '', placeholder: 0 };
+const profile = await getPageText('ueber-mich-steckbrief');
+const playlist = playlistInput ?? (await getPageText('ueber-mich-playlist'));
+const lines = parseProfile(profile).length;
 const csrf = Astro.locals.session?.csrf ?? '';
 ---
 <AdminBase title="Über mich" current="about">
   <h1>Über mich</h1>
   {saved && <p class="notice" role="status"><span class="tag">Erledigt</span>Gespeichert und online. <a href="/ueber-mich/" target="_blank" rel="noopener">Ansehen</a></p>}
+  {error && <p class="error" role="alert">{error}</p>}
   <form method="post" class="form">
     <input type="hidden" name="csrf" value={csrf} />
+
+    <div class="field">
+      <label for="profile">Steckbrief</label>
+      <textarea id="profile" name="profile" class="short" spellcheck="true" lang="de" rows="8">{profile}</textarea>
+      <span class="hint">Eine Zeile pro Eintrag, Bezeichnung und Inhalt mit Doppelpunkt getrennt, z.&nbsp;B. „Lieblingsfilme: Interstellar, …“. Gerade {lines} {lines === 1 ? 'Eintrag' : 'Einträge'}. Leer lassen blendet den Steckbrief aus.</span>
+    </div>
+
+    <div class="field">
+      <label for="playlist">Spotify-Playlist</label>
+      <input id="playlist" name="playlist" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="500" value={playlist} placeholder="https://open.spotify.com/playlist/…" />
+      <span class="hint">In Spotify: Playlist → Teilen → Link kopieren. Auf der Seite lädt sie erst nach einem Klick, weil Spotify dabei Daten und Cookies setzt. Leer lassen blendet den Abschnitt aus.</span>
+    </div>
+
     <div class="field">
       <label for="body">Text</label>
       <textarea id="body" name="body" spellcheck="true" lang="de">{page.body}</textarea>
-      <span class="hint">Markdown wie bei den Beiträgen. Die Überschrift „Hallo, ich bin Yannick“ und dein Porträt (unter Zeichnungen) stehen schon darüber.</span>
+      <span class="hint">Markdown wie bei den Beiträgen. Die Überschrift „Hallo, ich bin Yannick“, dein Porträt und die Ausschnitte (unter Zeichnungen) stehen schon auf der Seite.</span>
     </div>
-    <label class="check"><input type="checkbox" name="placeholder" checked={Boolean(page.placeholder)} /> Als Platzhalter kennzeichnen</label>
+    <label class="check"><input type="checkbox" name="placeholder" checked={Boolean(page.placeholder)} /> Text als Platzhalter kennzeichnen</label>
     <div class="savebar"><div class="actions"><button class="btn primary" type="submit">Speichern</button></div></div>
   </form>
 </AdminBase>

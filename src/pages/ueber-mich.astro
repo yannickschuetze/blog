@@ -3,22 +3,69 @@ import type { RowDataPacket } from 'mysql2';
 import Base from '../layouts/Base.astro';
 import Drawing from '../components/Drawing.astro';
 import { getPosts } from '../lib/posts';
-import { getDrawing, SLOTS } from '../lib/drawings';
+import { getDrawing, getAllDrawings, SLOTS } from '../lib/drawings';
 import { renderMarkdown } from '../lib/markdown';
+import { parseProfile, spotifyEmbed, getPageText } from '../lib/about';
+import { uploadUrl } from '../lib/uploads';
 import { db } from '../lib/db';
 
 const posts = await getPosts();
 const stories = posts.filter((p) => p.section === 'geschichte').length;
 const projects = posts.length - stories;
 const drawing = await getDrawing('portrait');
+const all = await getAllDrawings();
+const cutouts = (['cutout-1', 'cutout-2', 'cutout-3'] as const).map((slot) => ({ slot, d: all[slot] }));
 const [rows] = await db().query<RowDataPacket[]>("SELECT body, placeholder FROM pages WHERE slug = 'ueber-mich' LIMIT 1");
 const page = rows[0] ?? { body: '', placeholder: 1 };
 const html = renderMarkdown(page.body);
+const profile = parseProfile(await getPageText('ueber-mich-steckbrief'));
+const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
 ---
 <Base title="Über mich" description="Wer hier schreibt und zeichnet." current="about">
   <div class="col about">
     <h1 class="display">Hallo, ich bin Yannick</h1>
     <Drawing src={drawing?.src} alt={drawing?.alt ?? 'Selbstporträt von Yannick, gezeichnet'} idea={SLOTS.portrait.idea} ratio={SLOTS.portrait.ratio} size="small" />
+
+    {profile.length > 0 && (
+      <section class="book" aria-labelledby="steckbrief">
+        <h2 class="display" id="steckbrief">Mein Steckbrief</h2>
+        <div class="spread">
+          <dl class="fields">
+            {profile.map((line) => (
+              <div class="field">
+                <dt class="caps">{line.label}</dt>
+                <dd>{line.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul class="cutouts" aria-label="Eingeklebte Ausschnitte">
+            {cutouts.map(({ slot, d }, i) => (
+              <li class={`cutout c${i + 1}`}>
+                <span class="tape" aria-hidden="true"></span>
+                {d ? (
+                  <img class="wobble" src={uploadUrl(d.file)} alt={d.alt} loading="lazy" decoding="async" />
+                ) : (
+                  <span class="empty" role="img" aria-label={`Platzhalter: ${SLOTS[slot].idea}`}>
+                    <span class="caps">Hier klebt bald ein Ausschnitt</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    {playlist && (
+      <section class="listen" aria-labelledby="hoeren">
+        <h2 class="display" id="hoeren">Was ich gerade höre</h2>
+        <div class="player" data-src={playlist}>
+          <button class="load caps" type="button">Playlist anhören</button>
+          <p class="note">Erst nach dem Klick lädt Spotify. Dabei werden Daten an Spotify übertragen und Cookies gesetzt.</p>
+        </div>
+      </section>
+    )}
+
     <div class="body">
       {Boolean(page.placeholder) && (
         <p class="placeholder"><span class="tag">Platzhalter</span>Der folgende Text ist ein Entwurf und wird durch Yannicks eigene Worte ersetzt.</p>
@@ -28,6 +75,22 @@ const html = renderMarkdown(page.body);
       <p class="tally caps"><a href="/geschichten/">{stories} Geschichten</a> · <a href="/projekte/">{projects} Projekte</a> · <a href="/rss.xml">RSS</a></p>
     </div>
   </div>
+  <script is:inline>
+    // Spotify loads only after the reader asks for it.
+    document.querySelectorAll('.player[data-src] .load').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var box = button.closest('.player');
+        var frame = document.createElement('iframe');
+        frame.src = box.dataset.src;
+        frame.title = 'Spotify-Playlist';
+        frame.loading = 'lazy';
+        frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+        box.replaceChildren(frame);
+        box.classList.add('is-loaded');
+        frame.focus();
+      });
+    });
+  </script>
 </Base>
 <style>
   .about { text-align: center; padding-top: calc(var(--m) * 12); }
@@ -38,9 +101,85 @@ const html = renderMarkdown(page.body);
   .text :global(h2) { font: 900 30px/1 var(--display); text-transform: uppercase; margin: calc(var(--m) * 7) 0 calc(var(--m) * 2); }
   .body h2 { font-size: 30px; margin: calc(var(--m) * 7) 0 calc(var(--m) * 2); }
   .tally { font-size: 24px; }
+
+  /* Freundebuch: dotted writing lines, labels in caps, the reader's answers in the text face. */
+  .book, .listen { text-align: left; max-width: var(--col); margin: calc(var(--m) * 10) auto 0; }
+  .book h2, .listen h2 { font-size: clamp(30px, 2vw + 18px, 44px); text-align: center; margin-bottom: calc(var(--m) * 5); }
+  .spread { display: grid; gap: calc(var(--m) * 7); }
+  .fields { border-top: var(--rule); }
+  .field {
+    display: grid; grid-template-columns: 15ch minmax(0, 1fr); gap: calc(var(--m) * 2);
+    align-items: baseline; padding: calc(var(--m) * 2) 0 calc(var(--m) * 1.5);
+    border-bottom: 2px dotted var(--ink);
+  }
+  .field dt { font-size: 20px; line-height: 1.2; }
+  .field dd { font-size: 20px; line-height: 1.45; text-wrap: pretty; }
+
+  /* Cut-outs taped in, each a little askew. */
+  .cutouts {
+    list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 220px));
+    justify-content: center; gap: calc(var(--m) * 6); padding-top: calc(var(--m) * 2);
+  }
+  .cutout { position: relative; }
+  .cutout.c1 { transform: rotate(-4deg); margin-top: calc(var(--m) * 3); }
+  .cutout.c2 { transform: rotate(3deg); }
+  .cutout.c3 { transform: rotate(-2deg); margin-top: calc(var(--m) * 5); }
+  .cutout img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: contain; }
+  .tape {
+    position: absolute; z-index: 1; top: -12px; left: 50%; width: 76px; height: 24px;
+    background: color-mix(in srgb, var(--butter) 82%, transparent);
+    transform: translateX(-50%) rotate(-5deg);
+  }
+  .c2 .tape { transform: translateX(-50%) rotate(4deg); }
+  .empty {
+    display: grid; place-items: center; aspect-ratio: 1; padding: calc(var(--m) * 2);
+    border: 2px dashed var(--ink); border-radius: 6px; text-align: center;
+  }
+  .empty .caps { font-size: 18px; line-height: 1.1; }
+
+  /* Playlist, loaded on request. */
+  .player {
+    display: grid; justify-items: center; gap: calc(var(--m) * 1.5);
+    padding: calc(var(--m) * 5) calc(var(--m) * 3);
+    border: 2px dashed var(--ink); border-radius: 6px; text-align: center;
+  }
+  .player.is-loaded { padding: 0; border: 0; }
+  .player :global(iframe) { display: block; width: 100%; height: 352px; border: 0; border-radius: 6px; }
+  .load {
+    font-size: 24px; color: var(--ground); background: var(--ink); border: 0; cursor: inherit;
+    padding: 12px 20px 9px; transform: rotate(-1.5deg);
+  }
+  .load:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+  .note { max-width: 46ch; font-size: var(--t-small); color: var(--mute); }
+
+  @media (max-width: 860px) {
+    .spread { gap: calc(var(--m) * 5); }
+    .cutouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--m) * 2); }
+    .cutout.c1, .cutout.c3 { margin-top: calc(var(--m) * 1.5); }
+  }
+  @media (max-width: 640px) {
+    .field { grid-template-columns: 1fr; gap: calc(var(--m) / 2); }
+    .field dd { font-size: 18px; }
+    .empty .caps { font-size: 15px; }
+  }
   .tally a { font-weight: 400; text-decoration: none; }
   .tally a:hover { text-decoration: underline; }
   .body .placeholder { color: var(--mute); }
   .placeholder .tag { font: 400 17px/1 var(--display); text-transform: uppercase; letter-spacing: 0.03em; background: var(--ink); color: var(--ground); padding: 3px 7px 1px; margin-right: 0.5em; display: inline-block; transform: rotate(-1.5deg); }
   @media (max-width: 640px) { .about { padding-top: calc(var(--m) * 7); } }
+
+  /* Links in running text: a straight ink underline that turns into a drawn squiggle on hover. */
+  .text :global(a) {
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat;
+    padding-bottom: 0.14em;
+  }
+  .text :global(a:hover), .text :global(a:focus-visible) {
+    background: url(/ink/squiggle.svg) 0 100% / 24px 6px repeat-x;
+    padding-bottom: 0.24em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .text :global(a:hover) { animation: yb-squiggle 420ms cubic-bezier(0.16, 1, 0.3, 1); }
+  }
+  @keyframes yb-squiggle { from { background-position: -24px 100%; } }
 </style>

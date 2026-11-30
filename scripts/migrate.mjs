@@ -43,6 +43,15 @@ const migrations = [
     attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX login_attempts_ip (ip, attempted_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=ascii`],
+  // The About page's Freundebuch profile (one "Label: Wert" per line) and an optional playlist link.
+  [6, `INSERT IGNORE INTO pages (slug, body, placeholder) VALUES
+    ('ueber-mich-steckbrief', 'Geburtstag: November 1996
+Ich wohne mit: Oli und unserer schwarzen Katze Mopsi
+Ich bin Nerd für: Pokémon, Gundam, Studio Ghibli
+Lieblingsserie: The OA
+Lieblingsfilme: Interstellar, All of Us Strangers, Chihiros Reise ins Zauberland
+Lieblingsbands: Fontaines D.C., Wunderhorse', 0),
+    ('ueber-mich-playlist', '', 0)`],
 ];
 
 const db = await connect();
