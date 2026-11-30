@@ -50,7 +50,18 @@ const many = posts.length > 12;
     padding-block: calc(var(--m) * 2.5);
     border-bottom: var(--rule);
   }
-  .no { font-size: 20px; }
+  .no {
+    font-size: 20px;
+    justify-self: start;
+    width: fit-content;
+    padding: 2px 7px 0;
+    margin: -2px 0 0 -7px;
+  }
+  .row:hover .no, .row:focus-within .no { background: var(--ink); color: var(--ground); }
+  @media (prefers-reduced-motion: no-preference) {
+    .no { transition: background-color 140ms ease, color 140ms ease, transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+    .row:hover .no, .row:focus-within .no { transform: rotate(-2deg); }
+  }
   .t { display: block; width: fit-content; font-size: var(--t-row); line-height: 1.02; text-decoration: none; text-wrap: balance; transform-origin: left center; }
   .t:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.12em; }
   .meta { font-size: var(--t-small); color: var(--mute); text-align: right; white-space: nowrap; }

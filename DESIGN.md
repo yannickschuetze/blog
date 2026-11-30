@@ -134,7 +134,7 @@ The present implementation is Astro (`src/styles/global.css` holds every token; 
 - Condensed uppercase display capitals against a calm sans for reading.
 - One centred 960px column on an 8px module.
 - Hand-drawn marks (dashed frame, tick, drawings) instead of icons or decoration.
-- Motion answers the reader only: a hover wobble, a press on admin buttons, and one page-to-page move. Nothing plays on first visit or reload.
+- Motion answers the reader only: a hover wobble, a stamp on hovered index rows, a drawn squiggle on hovered links, a press on admin buttons, and the page-to-page transition. Nothing plays on first visit or reload.
 
 ## Colors
 
@@ -246,9 +246,12 @@ Every focusable element gets a 3px ink outline at 4px offset. The skip link is a
 
 ### Motion
 - **Wobble:** a 420ms ease-in-out wobble (rotate to -1.6deg, then 1.1deg, then back) on drawings, the wordmark, index titles and pager titles when hovered or focused through their link.
-- **Navigation:** when the reader taps a post in an index or the pager, its title and Nr. travel into the post page, where the number lands as the -2deg stamp (440ms, `cubic-bezier(0.16, 1, 0.3, 1)`, cross-document view transitions). Only elements visible on both pages travel; everything else, ground included, cross-fades in 200ms, and every snapshot fade uses those same 200ms so nothing lingers. Between two posts the stamps cross-fade in place. Browsers without cross-document view transitions navigate plainly.
+- **Navigation:** when the reader taps a post in an index or the pager, its title and Nr. travel into the post, where the number lands as the -2deg stamp (440ms, `cubic-bezier(0.16, 1, 0.3, 1)`, cross-document view transitions). Only elements on screen on both pages travel, and a post's title and Nr. only travel to the home index or their own section. When the ground changes (pink ↔ butter), the new page spreads as a hand-drawn ink blot (`/ink/blot.svg`) from the tapped link, or the upper centre for keyboard and back navigation, over the old page, which stays opaque (440ms, `cubic-bezier(0.42, 0, 0.58, 1)`). When the ground stays the same, the new page fades in over the old in 200ms. Snapshots without a partner leave in 100ms. Between two posts the stamps cross-fade in place. Browsers without cross-document view transitions navigate plainly.
+- **Index rows:** hovering or focusing a row turns its Nr. into the black stamp, -2deg (colour 140ms, rotation 260ms), previewing the stamp it becomes on the post.
+- **Links in running text:** a straight 2px ink underline that turns into a drawn squiggle (`/ink/squiggle.svg`) sliding in once on hover (420ms).
+- **Cursor:** on mouse and trackpad, a hand-drawn ink arrow and pointing hand (`/ink/cursor-*.svg`) with an outline matched to the ground. Form fields keep the system cursor; the admin is untouched; touch devices see nothing.
 - **Admin press:** admin buttons settle 2px down and -0.6deg on press (60ms in, 120ms out).
-- **Reduced motion:** under `prefers-reduced-motion: reduce` there is no wobble, no press and no travel; navigation is a 200ms cross-fade only.
+- **Reduced motion:** under `prefers-reduced-motion: reduce` there is no wobble, no press, no travel, no blot, no stamp rotation and no squiggle slide. Navigation is a 200ms fade of the new page over the old, and the index stamp changes colour only.
 
 ## Do's and Don'ts
 

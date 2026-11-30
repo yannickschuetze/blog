@@ -112,4 +112,19 @@ const minutes = readingMinutes(post.body);
     .pager { grid-template-columns: 1fr; }
     .next { text-align: left; align-items: flex-start; }
   }
+
+  /* Links in running text: a straight ink underline that turns into a drawn squiggle on hover. */
+  .prose :global(a) {
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat;
+    padding-bottom: 0.14em;
+  }
+  .prose :global(a:hover), .prose :global(a:focus-visible) {
+    background: url(/ink/squiggle.svg) 0 100% / 24px 6px repeat-x;
+    padding-bottom: 0.24em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .prose :global(a:hover) { animation: yb-squiggle 420ms cubic-bezier(0.16, 1, 0.3, 1); }
+  }
+  @keyframes yb-squiggle { from { background-position: -24px 100%; } }
 </style>

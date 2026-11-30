@@ -132,13 +132,28 @@
       },
       {
         "name": "page-fade",
-        "value": "200ms ease on ::view-transition-old(*) and ::view-transition-new(*)",
-        "purpose": "Page (ground included) and every snapshot cross-fade with equal timing so the sum stays full and nothing lingers; the only navigation motion under reduced motion."
+        "value": "200ms ease fade of the new page over the opaque old one when the ground stays the same; snapshots without a partner leave in 100ms",
+        "purpose": "Same-ground navigation and the only navigation motion under reduced motion."
       },
       {
         "name": "press",
         "value": "60ms in / 120ms out cubic-bezier(0.16, 1, 0.3, 1); translateY(2px) rotate(-0.6deg)",
         "purpose": "Admin buttons settle like a stamp on press; gated by prefers-reduced-motion: no-preference."
+      },
+      {
+        "name": "ink-blot",
+        "value": "440ms cubic-bezier(0.42, 0, 0.58, 1); mask /ink/blot.svg grown via registered --ink-spread to far-corner distance / 0.31",
+        "purpose": "Pink <-> butter navigation: the new page spreads from the tapped link over the opaque old page; off under reduced motion."
+      },
+      {
+        "name": "row-stamp",
+        "value": "colour 140ms ease, rotate(-2deg) 260ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Hovered or focused index row: its Nr. becomes the stamp; colour only under reduced motion."
+      },
+      {
+        "name": "squiggle-link",
+        "value": "420ms cubic-bezier(0.16, 1, 0.3, 1), background-position slide of /ink/squiggle.svg",
+        "purpose": "Hovered link in running text; no slide under reduced motion."
       }
     ],
     "breakpoints": [
@@ -227,7 +242,7 @@
       "Condensed uppercase display capitals against a calm sans for reading.",
       "One centred 960px column on an 8px module.",
       "Hand-drawn marks (dashed frame, tick, drawings) instead of icons or decoration.",
-      "Motion answers the reader only: a hover wobble, a press on admin buttons, and one page-to-page move. Nothing plays on first visit or reload."
+      "Motion answers the reader only: a hover wobble, a stamp on hovered index rows, a drawn squiggle on hovered links, a press on admin buttons, and the page-to-page transition. Nothing plays on first visit or reload."
     ],
     "rules": [
       {
