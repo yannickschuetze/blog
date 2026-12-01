@@ -52,7 +52,7 @@ const csrf = Astro.locals.session?.csrf ?? '';
     <div class="field">
       <label for="playlist">Spotify-Playlist</label>
       <input id="playlist" name="playlist" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="500" value={playlist} placeholder="https://open.spotify.com/playlist/…" />
-      <span class="hint">In Spotify: Playlist → Teilen → Link kopieren. Auf der Seite lädt sie erst nach einem Klick, weil Spotify dabei Daten und Cookies setzt. Leer lassen blendet den Abschnitt aus.</span>
+      <span class="hint">In Spotify: Playlist → Teilen → Link kopieren. Sie erscheint auf jeder Seite als Musik-Lasche am rechten Rand und spielt beim Weiterklicken weiter. Spotify lädt erst, wenn jemand sie aufklappt und zustimmt. Leer lassen blendet Lasche und Abschnitt aus.</span>
     </div>
 
     <div class="field">

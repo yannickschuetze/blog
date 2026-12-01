@@ -14,7 +14,17 @@ const stories = posts.filter((p) => p.section === 'geschichte').length;
 const projects = posts.length - stories;
 const drawing = await getDrawing('portrait');
 const all = await getAllDrawings();
-const cutouts = (['cutout-1', 'cutout-2', 'cutout-3'] as const).map((slot) => ({ slot, d: all[slot] }));
+// Yannick's own halftone cut-outs ship with the site; an upload under Zeichnungen replaces one.
+const DEFAULT_CUTS = {
+  'cutout-1': { src: '/cutouts/figur.webp', alt: 'Gerasterter Papierausschnitt, eine Figur in der Hand', w: 494, h: 740 },
+  'cutout-2': { src: '/cutouts/gundam.webp', alt: 'Gerasterter Papierausschnitt eines Gundam', w: 623, h: 688 },
+  'cutout-3': { src: '/cutouts/freundinnen.webp', alt: 'Gerasterter Papierausschnitt, zwei Mädchen im Ghibli-Stil', w: 491, h: 662 },
+} as const;
+const [cutA, cutB, cutC] = (['cutout-1', 'cutout-2', 'cutout-3'] as const).map((slot) => {
+  const d = all[slot];
+  const fallback = DEFAULT_CUTS[slot];
+  return d ? { src: uploadUrl(d.file), alt: d.alt, w: undefined, h: undefined } : fallback;
+});
 const [rows] = await db().query<RowDataPacket[]>("SELECT body, placeholder FROM pages WHERE slug = 'ueber-mich' LIMIT 1");
 const page = rows[0] ?? { body: '', placeholder: 1 };
 const html = renderMarkdown(page.body);
@@ -23,13 +33,22 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
 ---
 <Base title="Über mich" description="Wer hier schreibt und zeichnet." current="about">
   <div class="col about">
-    <h1 class="display">Hallo, ich bin Yannick</h1>
-    <Drawing src={drawing?.src} alt={drawing?.alt ?? 'Selbstporträt von Yannick, gezeichnet'} idea={SLOTS.portrait.idea} ratio={SLOTS.portrait.ratio} size="small" />
+    <div class="hero">
+      <h1 class="display">Hallo, ich bin Yannick</h1>
+      <Drawing src={drawing?.src} alt={drawing?.alt ?? 'Selbstporträt von Yannick, gezeichnet'} idea={SLOTS.portrait.idea} ratio={SLOTS.portrait.ratio} size="small" />
+      <figure class="cut a" style="--r: 7deg; --d: 46px">
+        <span class="drift"><span class="tape" aria-hidden="true"></span><img src={cutA.src} alt={cutA.alt} width={cutA.w} height={cutA.h} draggable="false" decoding="async" /></span>
+        <figcaption class="hint caps" aria-hidden="true">Psst, die Schnipsel kann man verschieben</figcaption>
+      </figure>
+    </div>
 
     {profile.length > 0 && (
       <section class="book" aria-labelledby="steckbrief">
         <h2 class="display" id="steckbrief">Mein Steckbrief</h2>
         <div class="spread">
+          <figure class="cut b" style="--r: -6deg; --d: -34px">
+            <span class="drift"><span class="tape" aria-hidden="true"></span><img src={cutB.src} alt={cutB.alt} width={cutB.w} height={cutB.h} draggable="false" loading="lazy" decoding="async" /></span>
+          </figure>
           <dl class="fields">
             {profile.map((line) => (
               <div class="field">
@@ -38,20 +57,6 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
               </div>
             ))}
           </dl>
-          <ul class="cutouts" aria-label="Eingeklebte Ausschnitte">
-            {cutouts.map(({ slot, d }, i) => (
-              <li class={`cutout c${i + 1}`}>
-                <span class="tape" aria-hidden="true"></span>
-                {d ? (
-                  <img class="wobble" src={uploadUrl(d.file)} alt={d.alt} loading="lazy" decoding="async" />
-                ) : (
-                  <span class="empty" role="img" aria-label={`Platzhalter: ${SLOTS[slot].idea}`}>
-                    <span class="caps">Hier klebt bald ein Ausschnitt</span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
         </div>
       </section>
     )}
@@ -59,14 +64,17 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
     {playlist && (
       <section class="listen" aria-labelledby="hoeren">
         <h2 class="display" id="hoeren">Was ich gerade höre</h2>
-        <div class="player" data-src={playlist}>
-          <button class="load caps" type="button">Playlist anhören</button>
-          <p class="note">Erst nach dem Klick lädt Spotify. Dabei werden Daten an Spotify übertragen und Cookies gesetzt.</p>
+        <div class="player">
+          <button class="load caps" type="button" data-open-musik>Playlist aufklappen</button>
+          <p class="note">Sie liegt in der Musik-Lasche am rechten Rand und spielt weiter, während du dich auf dem Blog umsiehst.</p>
         </div>
       </section>
     )}
 
     <div class="body">
+      <figure class="cut c" style="--r: 5deg; --d: 54px">
+        <span class="drift"><span class="tape" aria-hidden="true"></span><img src={cutC.src} alt={cutC.alt} width={cutC.w} height={cutC.h} draggable="false" loading="lazy" decoding="async" /></span>
+      </figure>
       {Boolean(page.placeholder) && (
         <p class="placeholder"><span class="tag">Platzhalter</span>Der folgende Text ist ein Entwurf und wird durch Yannicks eigene Worte ersetzt.</p>
       )}
@@ -75,21 +83,39 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
       <p class="tally caps"><a href="/geschichten/">{stories} Geschichten</a> · <a href="/projekte/">{projects} Projekte</a> · <a href="/rss.xml">RSS</a></p>
     </div>
   </div>
-  <script is:inline>
-    // Spotify loads only after the reader asks for it.
-    document.querySelectorAll('.player[data-src] .load').forEach(function (button) {
-      button.addEventListener('click', function () {
-        var box = button.closest('.player');
-        var frame = document.createElement('iframe');
-        frame.src = box.dataset.src;
-        frame.title = 'Spotify-Playlist';
-        frame.loading = 'lazy';
-        frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-        box.replaceChildren(frame);
-        box.classList.add('is-loaded');
-        frame.focus();
+  <script is:inline data-astro-rerun>
+    // Cut-outs: pick one up with the mouse and put it down somewhere else. Touch keeps scrolling.
+    (function () {
+      if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      var top = 10;
+      document.querySelectorAll('.about .cut').forEach(function (el) {
+        var x = 0, y = 0, sx = 0, sy = 0, id = null;
+        el.classList.add('movable');
+        el.addEventListener('pointerdown', function (e) {
+          if (e.button !== 0) return;
+          id = e.pointerId;
+          el.setPointerCapture(id);
+          sx = e.clientX - x; sy = e.clientY - y;
+          el.style.zIndex = String(++top);
+          el.classList.add('held');
+          document.documentElement.classList.add('cuts-moved');
+          e.preventDefault();
+        });
+        el.addEventListener('pointermove', function (e) {
+          if (e.pointerId !== id) return;
+          x = e.clientX - sx; y = e.clientY - sy;
+          el.style.setProperty('--x', x + 'px');
+          el.style.setProperty('--y', y + 'px');
+        });
+        function drop(e) {
+          if (e.pointerId !== id) return;
+          id = null;
+          el.classList.remove('held');
+        }
+        el.addEventListener('pointerup', drop);
+        el.addEventListener('pointercancel', drop);
       });
-    });
+    })();
   </script>
 </Base>
 <style>
@@ -115,27 +141,67 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
   .field dt { font-size: 20px; line-height: 1.2; }
   .field dd { font-size: 20px; line-height: 1.45; text-wrap: pretty; }
 
-  /* Cut-outs taped in, each a little askew. */
-  .cutouts {
-    list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 220px));
-    justify-content: center; gap: calc(var(--m) * 6); padding-top: calc(var(--m) * 2);
+  /* Cut-outs: Yannick's halftone snippets, scattered over the page as if glued on.
+     The outer figure carries position, tilt and the reader's drag; the inner span drifts with scrolling. */
+  .hero { position: relative; }
+  /* A snippet dragged past the edge must not make the page scroll sideways. */
+  :global(html) { overflow-x: clip; }
+  .cut {
+    position: relative; z-index: 2; margin: 0;
+    translate: var(--x, 0px) var(--y, 0px); rotate: var(--r, 0deg);
+    transition: rotate 420ms cubic-bezier(0.34, 1.56, 0.64, 1), scale 160ms var(--ease);
   }
-  .cutout { position: relative; }
-  .cutout.c1 { transform: rotate(-4deg); margin-top: calc(var(--m) * 3); }
-  .cutout.c2 { transform: rotate(3deg); }
-  .cutout.c3 { transform: rotate(-2deg); margin-top: calc(var(--m) * 5); }
-  .cutout img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: contain; }
+  .drift { display: block; position: relative; }
+  .cut img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
   .tape {
-    position: absolute; z-index: 1; top: -12px; left: 50%; width: 76px; height: 24px;
-    background: color-mix(in srgb, var(--butter) 82%, transparent);
-    transform: translateX(-50%) rotate(-5deg);
+    position: absolute; z-index: 1; top: 4%; left: 50%; width: 84px; height: 26px;
+    background: color-mix(in srgb, var(--butter) 85%, transparent);
+    transform: translateX(-50%) rotate(-6deg);
   }
-  .c2 .tape { transform: translateX(-50%) rotate(4deg); }
-  .empty {
-    display: grid; place-items: center; aspect-ratio: 1; padding: calc(var(--m) * 2);
-    border: 2px dashed var(--ink); border-radius: 6px; text-align: center;
+  .b .tape { left: 30%; top: 10%; transform: translateX(-50%) rotate(-38deg); }
+  .c .tape { left: 64%; top: 2%; transform: translateX(-50%) rotate(9deg); }
+  .hint { display: none; }
+
+  /* Grabbing: the snippet straightens a little and lifts off the paper; letting go, it settles back into its tilt. */
+  .cut.movable { cursor: grab; }
+  .cut.held { cursor: grabbing; scale: 1.06; rotate: calc(var(--r) * 0.35); transition: rotate 160ms var(--ease), scale 160ms var(--ease); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .drift { animation: yb-drift linear both; animation-timeline: view(); }
+    }
   }
-  .empty .caps { font-size: 18px; line-height: 1.1; }
+  @keyframes yb-drift {
+    from { translate: 0 var(--d, 40px); rotate: -2deg; }
+    to { translate: 0 calc(var(--d, 40px) * -1); rotate: 2deg; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cut, .cut.held { transition: none; scale: 1; }
+  }
+
+  /* Wide screens: the snippets leave the column and sit half in the margins, alternating sides. */
+  @media (min-width: 1180px) {
+    .cut.a { position: absolute; width: 230px; top: calc(var(--m) * -2); right: max(-120px, calc((960px - 100vw) / 2 + 12px)); }
+    .spread { grid-template-columns: 330px minmax(0, 1fr); align-items: center; gap: calc(var(--m) * 6); }
+    .cut.b { width: 380px; margin-left: -130px; }
+    .book h2 { text-align: left; padding-left: calc(330px + var(--m) * 6); }
+    .body { position: relative; }
+    .cut.c { position: absolute; width: 230px; left: calc(100% + var(--m) * 6); top: calc(var(--m) * -4); }
+    .hint {
+      display: block; position: absolute; left: -40px; bottom: -44px; width: 190px;
+      font-size: 15px; line-height: 1.1; color: var(--mute); text-align: left;
+      rotate: -7deg; transition: opacity 300ms ease;
+    }
+    .cut.a:not(.movable) .hint, :global(.cuts-moved) .hint { opacity: 0; }
+  }
+
+  /* Narrower: the snippets sit between the parts, pushed to alternating sides. */
+  @media (max-width: 1179px) {
+    .cut { width: clamp(170px, 40vw, 280px); }
+    .cut.a { margin: calc(var(--m) * 2) 6% calc(var(--m) * -7) auto; }
+    .cut.b { width: clamp(190px, 46vw, 320px); margin: calc(var(--m) * -2) auto calc(var(--m) * -1) 4%; }
+    .cut.c { margin: 0 4% calc(var(--m) * 4) auto; }
+  }
 
   /* Playlist, loaded on request. */
   .player {
@@ -143,8 +209,6 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
     padding: calc(var(--m) * 5) calc(var(--m) * 3);
     border: 2px dashed var(--ink); border-radius: 6px; text-align: center;
   }
-  .player.is-loaded { padding: 0; border: 0; }
-  .player :global(iframe) { display: block; width: 100%; height: 352px; border: 0; border-radius: 6px; }
   .load {
     font-size: 24px; color: var(--ground); background: var(--ink); border: 0; cursor: inherit;
     padding: 12px 20px 9px; transform: rotate(-1.5deg);
@@ -154,13 +218,10 @@ const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
 
   @media (max-width: 860px) {
     .spread { gap: calc(var(--m) * 5); }
-    .cutouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--m) * 2); }
-    .cutout.c1, .cutout.c3 { margin-top: calc(var(--m) * 1.5); }
   }
   @media (max-width: 640px) {
     .field { grid-template-columns: 1fr; gap: calc(var(--m) / 2); }
     .field dd { font-size: 18px; }
-    .empty .caps { font-size: 15px; }
   }
   .tally a { font-weight: 400; text-decoration: none; }
   .tally a:hover { text-decoration: underline; }

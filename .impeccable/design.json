@@ -154,6 +154,14 @@
         "name": "squiggle-link",
         "value": "420ms cubic-bezier(0.16, 1, 0.3, 1), background-position slide of /ink/squiggle.svg",
         "purpose": "Hovered link in running text; no slide under reduced motion."
+      },
+      {
+        "name": "heart-confetti",
+        "value": "heart pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1); 42 paper scraps, gravity, 1100-1700ms linear, fade over the last 40%; none under reduced motion"
+      },
+      {
+        "name": "cutout-drag-drift",
+        "value": "held: scale 1.06, rotate 35% of tilt, 160ms ease-out; drop: rotate back 420ms cubic-bezier(0.34, 1.56, 0.64, 1); scroll drift: translateY ±34-54px and rotate ±2deg over view() timeline; drift off under reduced motion"
       }
     ],
     "breakpoints": [

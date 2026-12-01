@@ -17,6 +17,8 @@ export interface Post {
   drawingIdea: string | null;
   status: Status;
   placeholder: boolean;
+  views: number;
+  likes: number;
   updatedAt: string;
 }
 
@@ -40,6 +42,8 @@ function toPost(r: RowDataPacket): Post {
     drawingIdea: r.drawing_idea,
     status: r.status,
     placeholder: Boolean(r.placeholder),
+    views: Number(r.views ?? 0),
+    likes: Number(r.likes ?? 0),
     updatedAt: String(r.updated_at),
   };
 }

@@ -1,6 +1,9 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 import Masthead from '../components/Masthead.astro';
+import MusicDrawer from '../components/MusicDrawer.astro';
+import { spotifyEmbed, getPageText } from '../lib/about';
 
 interface Props {
   title?: string;
@@ -19,6 +22,7 @@ const {
 const fullTitle = title ? `${title} – yannicksblog` : 'yannicksblog';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const themeColor = ground === 'butter' ? '#fbe38e' : '#ffc4c0';
+const playlist = spotifyEmbed(await getPageText('ueber-mich-playlist'));
 ---
 <!doctype html>
 <html lang="de" data-ground={ground} data-post={post}>
@@ -34,104 +38,11 @@ const themeColor = ground === 'butter' ? '#fbe38e' : '#ffc4c0';
     <link rel="preload" href="/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content={themeColor} />
     <link rel="expect" href="#fuss" blocking="render" />
-    <script is:inline>
-      // Page-to-page transitions: only what the reader tapped travels, and only if it is on
-      // screen on both pages. Everything else rides the plain cross-fade.
-      (function () {
-        var nrOf = function (url) {
-          var m = url && new URL(url, location.href).pathname.match(/^\/(\d+)\/?$/);
-          return m ? String(Number(m[1])) : null;
-        };
-        var name = function (el, n) { if (el) el.style.viewTransitionName = n; };
-        var onScreen = function (el) {
-          var r = el.getBoundingClientRect();
-          return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
-        };
-        var tagRow = function (nr) {
-          var row = document.querySelector('.row[data-nr="' + nr.padStart(3, '0') + '"]');
-          if (!row) return;
-          name(row.querySelector('.t'), 'post-title-' + nr);
-          name(row.querySelector('.no'), 'post-nr-' + nr);
-        };
-        var settle = function () {
-          document.querySelectorAll('.post .title, .post .nr, .row .t, .row .no, .pager .pt').forEach(function (el) {
-            if (!onScreen(el)) el.style.viewTransitionName = 'none';
-          });
-        };
-        var isPost = function () { return Boolean(document.documentElement.dataset.post); };
-        // Leaving a page for `to`.
-        var path = function (url) { return url ? new URL(url, location.href).pathname.replace(/\/?$/, '/') : ''; };
-        // An index that can list this page's post: the home index, or the post's own section.
-        var isIndex = function (url) {
-          var p = path(url), ground = document.documentElement.dataset.ground || 'pink';
-          return p === '/' || (p === '/geschichten/' && ground === 'pink') || (p === '/projekte/' && ground === 'butter') || (!isPost() && (p === '/geschichten/' || p === '/projekte/'));
-        };
-        // The post heading and stamp only travel to pages that can hold their partner.
-        var unpairPost = function () {
-          if (!isPost()) return;
-          name(document.querySelector('.post .title'), 'none');
-          name(document.querySelector('.post .nr'), 'none');
-        };
-        // Leaving a page for `to`.
-        var prepareOld = function (to) {
-          var nr = nrOf(to);
-          if (nr) {
-            tagRow(nr);
-            name(document.querySelector('.pager a[href="/' + nr.padStart(3, '0') + '/"] .pt'), 'post-title-' + nr);
-            if (isPost()) name(document.querySelector('.post .nr'), 'post-stamp');
-          } else if (!isIndex(to)) {
-            unpairPost();
-          }
-          try { sessionStorage.setItem('yb-ground', document.documentElement.dataset.ground || 'pink'); } catch (err) {}
-          settle();
-        };
-        // Arriving from `from`.
-        var prepareNew = function (from) {
-          var nr = nrOf(from);
-          if (nr) {
-            tagRow(nr);
-            if (isPost()) name(document.querySelector('.post .nr'), 'post-stamp');
-          } else if (!isIndex(from)) {
-            unpairPost();
-          }
-          settle();
-        };
-        // Where the reader tapped a link, so the next page's ink can spread from that spot.
-        addEventListener('pointerdown', function (e) {
-          if (!(e.target.closest && e.target.closest('a[href]'))) return;
-          try { sessionStorage.setItem('yb-tap', JSON.stringify({ x: e.clientX / innerWidth, y: e.clientY / innerHeight, t: Date.now() })); } catch (err) {}
-        }, true);
-        // Ink only spreads when the ground colour changes; on the same ground the page simply fades in.
-        var placeInk = function () {
-          var x = 0.5, y = 0.32, before = null;
-          try {
-            var tap = JSON.parse(sessionStorage.getItem('yb-tap') || 'null');
-            before = sessionStorage.getItem('yb-ground');
-            sessionStorage.removeItem('yb-tap');
-            sessionStorage.removeItem('yb-ground');
-            if (tap && Date.now() - tap.t < 3000) { x = tap.x; y = tap.y; }
-          } catch (err) {}
-          var html = document.documentElement;
-          html.classList.toggle('ink-off', !before || before === (html.dataset.ground || 'pink'));
-          var w = innerWidth, h = innerHeight, px = x * w, py = y * h;
-          var far = Math.max(Math.hypot(px, py), Math.hypot(w - px, py), Math.hypot(px, h - py), Math.hypot(w - px, h - py));
-          html.style.setProperty('--tap-x', px + 'px');
-          html.style.setProperty('--tap-y', py + 'px');
-          // The blot's narrowest radius is about 31% of its box; size it so even a notch clears the farthest corner.
-          html.style.setProperty('--ink-end', Math.ceil(far / 0.31) + 'px');
-        };
-        window.__ybVT = { prepareOld: prepareOld, prepareNew: prepareNew, placeInk: placeInk };
-        addEventListener('pageswap', function (e) {
-          if (e.viewTransition) prepareOld(e.activation && e.activation.entry && e.activation.entry.url);
-        });
-        addEventListener('pagereveal', function (e) {
-          if (e.viewTransition) placeInk();
-          if (e.viewTransition) prepareNew(window.navigation && navigation.activation && navigation.activation.from && navigation.activation.from.url);
-        });
-      })();
-    </script>
+    <ClientRouter fallback="swap" />
   </head>
   <body>
+    <!-- Only #page is swapped on navigation; the music drawer beside it keeps playing. -->
+    <div id="page">
     <a class="skip" href="#inhalt">Zum Inhalt springen</a>
     <Masthead current={current} />
     <main id="inhalt">
@@ -141,7 +52,7 @@ const themeColor = ground === 'butter' ? '#fbe38e' : '#ffc4c0';
       <p>Geschrieben und gezeichnet von Yannick.</p>
       <p class="links caps"><a href="/rss.xml">RSS</a><a href="/ueber-mich/">Über mich</a></p>
     </footer>
-    <script is:inline>
+    <script is:inline data-astro-rerun>
       // Read posts get a tick in every index. Stored only in this browser.
       (function () {
         try {
@@ -155,7 +66,13 @@ const themeColor = ground === 'butter' ? '#fbe38e' : '#ffc4c0';
         } catch (e) {}
       })();
     </script>
+    </div>
+    {playlist && <MusicDrawer src={playlist} />}
+    <script>
+      import './page-transitions';
+    </script>
     <style>
+      #page { flex: 1; display: flex; flex-direction: column; }
       main { flex: 1; }
       .foot {
         margin-top: calc(var(--m) * 16);
@@ -175,9 +92,9 @@ const themeColor = ground === 'butter' ? '#fbe38e' : '#ffc4c0';
         Page-to-page continuity: the title and Nr. of the post the reader tapped travel between
         index or pager and the post page, where the number lands as the stamp. The page itself
         (ground, masthead, everything else) only cross-fades. Browsers without cross-document
-        view transitions simply navigate.
+        view transitions simply swap. Navigation runs through Astro's client router
+        (src/layouts/page-transitions.ts), so the music drawer survives page changes.
       */
-      @view-transition { navigation: auto; }
 
       ::view-transition-group(*) {
         animation-duration: 440ms;

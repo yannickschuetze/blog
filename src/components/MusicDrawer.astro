@@ -1,0 +1,158 @@
+---
+/*
+  A music drawer on every public page. It lives outside #page, which is the only part the
+  client router swaps, so the playlist keeps playing while the reader moves around.
+  Spotify only loads after the reader asks for it once; after that the drawer remembers.
+*/
+interface Props { src: string }
+const { src } = Astro.props;
+---
+<div class="musik" id="musik" data-src={src}>
+  <button class="lasche caps" type="button" aria-expanded="false" aria-controls="musik-fach">
+    <svg class="note" viewBox="0 0 24 26" aria-hidden="true"><path d="M8.6 20.6V5.2l12.2-3v14.6" /><ellipse cx="5.4" cy="20.8" rx="3.6" ry="2.9" transform="rotate(-18 5.4 20.8)" /><ellipse cx="17.6" cy="17.2" rx="3.6" ry="2.9" transform="rotate(-18 17.6 17.2)" /></svg>
+    <span class="lbl">Musik</span>
+  </button>
+  <aside class="fach" id="musik-fach" aria-label="Musik" inert>
+    <div class="kopf">
+      <h2 class="display">Was ich gerade höre</h2>
+      <button class="zu caps" type="button">Zuklappen</button>
+    </div>
+    <div class="player">
+      <div class="frage">
+        <button class="laden caps" type="button">Playlist laden</button>
+        <p class="hinweis">Erst nach dem Klick lädt Spotify. Dabei werden Daten an Spotify übertragen und Cookies gesetzt. Ganze Songs gibt es, wenn du bei Spotify angemeldet bist, sonst 30-Sekunden-Ausschnitte.</p>
+      </div>
+    </div>
+    <p class="bleibt">Läuft weiter, während du auf dem Blog herumklickst.</p>
+  </aside>
+</div>
+
+<script>
+  const root = document.getElementById('musik');
+  if (root) {
+    const tab = root.querySelector<HTMLButtonElement>('.lasche')!;
+    const panel = root.querySelector<HTMLElement>('.fach')!;
+    const player = root.querySelector<HTMLElement>('.player')!;
+    const KEY = 'yb-spotify';
+
+    const load = () => {
+      if (player.querySelector('iframe')) return;
+      const frame = document.createElement('iframe');
+      frame.src = root.dataset.src!;
+      frame.title = 'Spotify-Playlist';
+      frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      player.replaceChildren(frame);
+      root.classList.add('is-loaded');
+      try { localStorage.setItem(KEY, '1'); } catch {}
+    };
+    const agreed = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+
+    const setOpen = (open: boolean, focus = true) => {
+      root.classList.toggle('is-open', open);
+      tab.setAttribute('aria-expanded', String(open));
+      panel.inert = !open;
+      if (open) {
+        if (agreed()) load();
+        if (focus) (panel.querySelector<HTMLElement>('.laden, .zu'))?.focus({ preventScroll: true });
+      } else if (focus) {
+        tab.focus({ preventScroll: true });
+      }
+    };
+
+    tab.addEventListener('click', () => setOpen(!root.classList.contains('is-open')));
+    root.querySelector('.zu')!.addEventListener('click', () => setOpen(false));
+    root.querySelector('.laden')!.addEventListener('click', () => {
+      load();
+      player.querySelector('iframe')?.focus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && root.classList.contains('is-open')) setOpen(false);
+    });
+    // Other pages can open the drawer, e.g. the button on the About page.
+    document.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-open-musik]')) setOpen(true);
+    });
+    // A tap outside closes it on small screens, where it covers the page.
+    document.addEventListener('pointerdown', (e) => {
+      if (!root.classList.contains('is-open') || !matchMedia('(max-width: 640px)').matches) return;
+      if (e.target instanceof Node && !root.contains(e.target)) setOpen(false, false);
+    });
+  }
+</script>
+
+<style>
+  /*
+    A tab of ink on the right edge; the drawer slides out from behind it. Their own view-transition
+    names keep tab and drawer standing still above the ink blot when the page changes.
+  */
+  .musik {
+    --w: min(400px, calc(100vw - 56px));
+    position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: 0;
+  }
+  .lasche {
+    position: absolute; right: 0; top: 50%;
+    display: flex; flex-direction: column; align-items: center; gap: var(--m);
+    padding: 14px 9px 12px 10px;
+    background: var(--ink); color: var(--ground); border: 0;
+    font-size: 20px; line-height: 1;
+    translate: 0 -50%;
+    view-transition-name: musik-lasche;
+    transition: right 320ms var(--ease), padding 160ms var(--ease);
+  }
+  .lasche:hover { padding-right: 14px; }
+  .lbl { writing-mode: vertical-rl; rotate: 180deg; letter-spacing: 0.04em; }
+  .note { width: 22px; height: 24px; overflow: visible; }
+  .note path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+  .note ellipse { fill: currentColor; }
+  /* Once loaded, the note sways while the drawer is closed, a hint that music is ready. */
+  @media (prefers-reduced-motion: no-preference) {
+    .musik.is-loaded:not(.is-open) .note { animation: yb-sway 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
+  }
+  @keyframes yb-sway { 0%, 100% { rotate: -8deg; } 50% { rotate: 8deg; } }
+
+  .fach {
+    position: absolute; top: 0; bottom: 0; right: 0; width: var(--w);
+    display: flex; flex-direction: column; gap: calc(var(--m) * 2);
+    padding: calc(var(--m) * 4) calc(var(--m) * 3);
+    background: var(--ground); border-left: 3px solid var(--ink);
+    overflow-y: auto; overscroll-behavior: contain;
+    translate: 100% 0; visibility: hidden;
+    view-transition-name: musik-fach;
+    transition: translate 320ms var(--ease), visibility 0s linear 320ms;
+  }
+  .is-open .fach { translate: 0 0; visibility: visible; transition: translate 320ms var(--ease), visibility 0s; }
+  .is-open .lasche { right: var(--w); }
+
+  .kopf { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--m) * 2); }
+  .kopf h2 { font-size: 30px; line-height: 1; }
+  .zu { flex: none; font-size: 18px; background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; cursor: inherit; }
+  .zu:hover { text-decoration-thickness: 3px; }
+
+  .player { display: grid; }
+  .frage {
+    display: grid; justify-items: center; gap: calc(var(--m) * 1.5); text-align: center;
+    padding: calc(var(--m) * 4) calc(var(--m) * 2.5);
+    border: 2px dashed var(--ink); border-radius: 6px;
+  }
+  .laden {
+    font-size: 24px; color: var(--ground); background: var(--ink); border: 0; cursor: inherit;
+    padding: 12px 20px 9px; rotate: -1.5deg;
+  }
+  .laden:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+  .hinweis { font-size: var(--t-small); line-height: 1.5; color: var(--mute); }
+  .player :global(iframe) { display: block; width: 100%; height: 452px; max-height: calc(100dvh - 200px); min-height: 152px; border: 0; border-radius: 12px; }
+  .bleibt { font-size: var(--t-small); color: var(--mute); }
+
+  @media (max-width: 640px) {
+    /* Slim enough to sit inside the page margin instead of on the text. */
+    .lasche { top: auto; bottom: calc(var(--m) * 12); translate: none; font-size: 14px; gap: 6px; padding: 10px 3px 9px 4px; }
+    .lasche:hover { padding-right: 3px; }
+    .note { width: 15px; height: 16px; }
+    .fach { padding: calc(var(--m) * 3) calc(var(--m) * 2.5); }
+    .kopf h2 { font-size: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lasche, .fach, .is-open .fach { transition: none; }
+  }
+  @media print { .musik { display: none; } }
+</style>

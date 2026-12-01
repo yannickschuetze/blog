@@ -9,9 +9,9 @@ export const SLOTS = {
   projekte: { label: 'Projekte', idea: 'Etwas Gebautes: Werkzeug, Schrauben, eine halbfertige Maschine.', ratio: '4 / 3' },
   portrait: { label: 'Über mich', idea: 'Ein gezeichnetes Selbstporträt.', ratio: '1 / 1' },
   '404': { label: 'Seite nicht gefunden', idea: 'Etwas Verlorenes: eine leere Seite, ein Fragezeichen mit Beinen.', ratio: '1 / 1' },
-  'cutout-1': { label: 'Über mich · Ausschnitt 1', idea: 'Ein Papier-Ausschnitt, selbst gebastelt oder fotografiert, am besten freigestellt als PNG.', ratio: '1 / 1' },
-  'cutout-2': { label: 'Über mich · Ausschnitt 2', idea: 'Noch ein Ausschnitt: etwas, das du liebst.', ratio: '1 / 1' },
-  'cutout-3': { label: 'Über mich · Ausschnitt 3', idea: 'Der dritte Ausschnitt, gern etwas Kleines.', ratio: '1 / 1' },
+  'cutout-1': { label: 'Über mich · Ausschnitt 1', idea: 'Ersetzt den Schnipsel oben neben der Überschrift (gerade: die Figur). Freigestellt als PNG.', ratio: '1 / 1' },
+  'cutout-2': { label: 'Über mich · Ausschnitt 2', idea: 'Ersetzt den Schnipsel neben dem Steckbrief (gerade: der Gundam). Freigestellt als PNG.', ratio: '1 / 1' },
+  'cutout-3': { label: 'Über mich · Ausschnitt 3', idea: 'Ersetzt den Schnipsel neben dem Text (gerade: die zwei Mädchen). Freigestellt als PNG.', ratio: '1 / 1' },
 } as const;
 export type Slot = keyof typeof SLOTS;
 /** Display order (object keys that look like numbers would otherwise sort first). */

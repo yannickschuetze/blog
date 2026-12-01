@@ -9,6 +9,8 @@ const { post, older, newer } = Astro.props;
 const html = renderMarkdown(post.body);
 const s = SECTIONS[post.section];
 const minutes = readingMinutes(post.body);
+const num = new Intl.NumberFormat('de-DE');
+const hearts = (n: number) => (n === 0 ? 'Noch keine Herzen' : n === 1 ? '1 Herz' : `${num.format(n)} Herzen`);
 ---
   <article class="col post">
     <header class="head">
@@ -18,6 +20,7 @@ const minutes = readingMinutes(post.body);
         <a href={s.href}>{s.label}</a>
         <time datetime={post.dateIso}><span class="long">{fmtLong(post.date)}</span><span class="short">{fmtDate(post.date)}</span></time>
         <span>{minutes} Min.</span>
+        <span class="views"><span data-views>{num.format(post.views)}</span>-mal gelesen</span>
       </p>
     </header>
     {(post.drawing || post.drawingIdea) && (
@@ -31,6 +34,15 @@ const minutes = readingMinutes(post.body);
         <Fragment set:html={html} />
       </div>
     </div>
+    <section class="like" aria-label="Herz für diesen Beitrag" data-nr={post.nr}>
+      <p class="caps ask">Hat's dir gefallen?</p>
+      <button class="heart-btn caps" type="button" aria-pressed="false">
+        <svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27.2C8.6 21.9 2.6 16.4 3.1 9.9 3.5 5.3 7.4 2.6 11.3 3.6c2.2.6 3.8 2.2 4.7 4.3.9-2.3 2.8-4 5.2-4.4 4.2-.7 7.9 2.6 7.6 7.2-.4 6-6.2 11.3-12.8 16.5Z" /></svg>
+        <span class="lbl-off">Herz geben</span><span class="lbl-on">Danke fürs Herz</span>
+      </button>
+      <p class="count caps" aria-live="polite"><span data-hearts>{hearts(post.likes)}</span></p>
+      <p class="oops" role="alert" hidden>Das hat nicht geklappt. Versuch es gleich noch mal.</p>
+    </section>
     <nav class="pager" aria-label="Weitere Beiträge">
       {older ? (
         <a class="prev" href={postHref(older)} rel="prev">
@@ -46,6 +58,135 @@ const minutes = readingMinutes(post.body);
       ) : <span class="next caps lbl">Das ist der neueste Beitrag.</span>}
     </nav>
   </article>
+<script>
+  const num = new Intl.NumberFormat('de-DE');
+  const hearts = (n: number) => (n === 0 ? 'Noch keine Herzen' : n === 1 ? '1 Herz' : `${num.format(n)} Herzen`);
+  const load = (key: string) => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const store = (key: string, v: object) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+  const post = (url: string, body: object) =>
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+
+  // Runs on every page the client router shows, including the first.
+  document.addEventListener('astro:page-load', () => {
+    const box = document.querySelector<HTMLElement>('.like[data-nr]');
+    const nr = box?.dataset.nr;
+    if (box && nr) setUp(box, nr);
+  });
+
+  function setUp(box: HTMLElement, nr: string) {
+    // A read counts once a day per browser, after the page has been open and visible for four seconds.
+    const seen = load('yb-seen');
+    if (!(Date.now() - (seen[nr] || 0) < 864e5)) {
+      let timer = 0;
+      const arm = () => {
+        clearTimeout(timer);
+        if (document.visibilityState === 'visible') timer = window.setTimeout(count, 4000);
+      };
+      const count = () => {
+        document.removeEventListener('visibilitychange', arm);
+        document.removeEventListener('astro:before-swap', stop);
+        if (!document.contains(box)) return;
+        seen[nr] = Date.now();
+        store('yb-seen', seen);
+        post(`/api/views/${nr}`, {}).then((d) => {
+          const el = document.querySelector('[data-views]');
+          if (el && typeof d.views === 'number') el.textContent = num.format(d.views);
+        }).catch(() => {});
+      };
+      // Leaving the post before four seconds are up: no read.
+      const stop = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', arm); };
+      document.addEventListener('visibilitychange', arm);
+      document.addEventListener('astro:before-swap', stop, { once: true });
+      arm();
+    }
+
+    // Hearts: one per browser, can be taken back.
+    const btn = box.querySelector<HTMLButtonElement>('.heart-btn')!;
+    const label = box.querySelector('[data-hearts]')!;
+    const oops = box.querySelector<HTMLElement>('.oops')!;
+    const liked = load('yb-hearts');
+    const set = (on: boolean) => btn.setAttribute('aria-pressed', String(on));
+    set(Boolean(liked[nr]));
+
+    btn.addEventListener('click', () => {
+      const on = btn.getAttribute('aria-pressed') !== 'true';
+      set(on);
+      oops.hidden = true;
+      btn.setAttribute('aria-busy', 'true');
+      if (on) {
+        btn.classList.remove('pop');
+        void btn.offsetWidth;
+        btn.classList.add('pop');
+        confetti(btn);
+      }
+      post(`/api/likes/${nr}`, { on })
+        .then((d) => {
+          if (on) liked[nr] = 1; else delete liked[nr];
+          store('yb-hearts', liked);
+          if (typeof d.likes === 'number') label.textContent = hearts(d.likes);
+        })
+        .catch(() => { set(!on); oops.hidden = false; })
+        .finally(() => btn.removeAttribute('aria-busy'));
+    });
+  }
+
+  /** Paper scraps in ink and both grounds, thrown up from the button and pulled down again. */
+  function confetti(from: HTMLElement) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = from.getBoundingClientRect();
+    const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const layer = document.createElement('div');
+    layer.className = 'yb-confetti';
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.append(layer);
+    const colours = ['var(--ink)', 'var(--other)', 'var(--pink)', 'var(--butter)', 'var(--ink)'];
+    const kinds = ['strip', 'strip', 'dot', 'heart', 'squiggle', 'tri'];
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    let left = 0;
+    for (let i = 0; i < 42; i++) {
+      const el = document.createElement('i');
+      const kind = kinds[i % kinds.length];
+      el.className = `c-${kind}`;
+      el.style.setProperty('--c', colours[i % colours.length]);
+      layer.append(el);
+      const angle = rnd(-Math.PI * 0.92, -Math.PI * 0.08);
+      const speed = rnd(520, 1050);
+      const vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed;
+      const g = 1700, spin = rnd(-720, 720), dur = rnd(1100, 1700), drift = rnd(-40, 40);
+      const frames: Keyframe[] = [];
+      for (let k = 0; k <= 10; k++) {
+        const t = (k / 10) * (dur / 1000);
+        const x = vx * t * (1 - k / 30) + drift * Math.sin(k), y = vy * t + 0.5 * g * t * t;
+        frames.push({
+          transform: `translate(${ox + x}px, ${oy + y}px) rotate(${spin * t}deg) rotateY(${k * 70}deg)`,
+          opacity: k < 7 ? 1 : 1 - (k - 6) / 4,
+        });
+      }
+      left++;
+      el.animate(frames, { duration: dur, easing: 'linear', delay: rnd(0, 60), fill: 'both' })
+        .finished.then(() => { if (--left === 0) layer.remove(); });
+    }
+  }
+</script>
+<style is:global>
+  .yb-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; --other: var(--butter); }
+  :root[data-ground='butter'] .yb-confetti { --other: var(--pink); }
+  .yb-confetti i { position: absolute; left: 0; top: 0; display: block; background: var(--c); margin: -5px 0 0 -5px; }
+  .yb-confetti i { box-shadow: 0 0 0 1.5px var(--ink) inset; }
+  .yb-confetti .c-strip { width: 7px; height: 16px; }
+  .yb-confetti .c-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .yb-confetti .c-tri { width: 13px; height: 12px; clip-path: polygon(50% 0, 100% 100%, 0 100%); box-shadow: none !important; background: var(--other); }
+  .yb-confetti .c-heart {
+    width: 14px; height: 13px; background: var(--ink); box-shadow: none !important;
+    clip-path: path('M7 12.6C3.4 10 .6 7.4.8 4.5 1 2.3 2.9 1 4.8 1.5c1 .3 1.8 1 2.2 2 .4-1 1.3-1.8 2.4-2 2-.4 3.8 1.2 3.6 3.4-.2 2.9-2.9 5.3-6 7.7Z');
+  }
+  .yb-confetti .c-squiggle {
+    width: 24px; height: 6px; background: none; box-shadow: none !important;
+    border-top: 0; -webkit-mask: url(/ink/squiggle.svg) 0 0 / 24px 6px; mask: url(/ink/squiggle.svg) 0 0 / 24px 6px;
+    background-color: var(--ink);
+  }
+</style>
 <style>
   .head { text-align: center; padding: calc(var(--m) * 12) 0 calc(var(--m) * 6); }
   .meta { display: flex; flex-wrap: wrap; justify-content: center; column-gap: calc(var(--m) * 3); row-gap: 0; font-size: 20px; }
@@ -90,9 +231,36 @@ const minutes = readingMinutes(post.body);
     .prose :global(.fig-narrow) { display: block; }
   }
 
+  /* Heart: a stamp you press. Ink outline at rest, solid ink once given. */
+  .like { display: grid; justify-items: center; gap: calc(var(--m) * 1.5); margin-top: calc(var(--m) * 10); text-align: center; }
+  .ask { font-size: 22px; }
+  .heart-btn {
+    display: inline-flex; align-items: center; gap: calc(var(--m) * 1.5);
+    font-size: 26px; line-height: 1; color: var(--ink); background: var(--ground);
+    border: 3px solid var(--ink); padding: 12px 22px 9px 16px; cursor: inherit;
+    transform: rotate(-1.5deg);
+    transition: transform 160ms var(--ease), background-color 160ms ease, color 160ms ease;
+  }
+  .heart { width: 34px; height: 32px; flex: none; margin-top: -3px; overflow: visible; }
+  .heart path { fill: transparent; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; transition: fill 160ms ease; }
+  .heart-btn:hover { transform: rotate(1deg) scale(1.03); }
+  .heart-btn:active { transform: rotate(-1.5deg) scale(0.96); }
+  .heart-btn[aria-pressed='true'] { background: var(--ink); color: var(--ground); }
+  .heart-btn[aria-pressed='true'] .heart path { fill: currentColor; }
+  .heart-btn .lbl-on, .heart-btn[aria-pressed='true'] .lbl-off { display: none; }
+  .heart-btn[aria-pressed='true'] .lbl-on { display: inline; }
+  .heart-btn[aria-busy='true'] { pointer-events: none; }
+  .count { font-size: 20px; color: var(--mute); min-height: 1.2em; }
+  .oops { font-size: var(--t-small); color: var(--mute); }
+  @media (prefers-reduced-motion: no-preference) {
+    .heart-btn.pop .heart { animation: yb-heart-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  }
+  @keyframes yb-heart-pop { 0% { scale: 1; } 35% { scale: 1.45; rotate: -10deg; } 100% { scale: 1; rotate: 0deg; } }
+  @media (prefers-reduced-motion: reduce) { .heart-btn { transition: none; } }
+
   .pager {
     display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--m) * 4);
-    margin-top: calc(var(--m) * 12);
+    margin-top: calc(var(--m) * 10);
     padding-top: calc(var(--m) * 4);
     border-top: var(--rule);
   }

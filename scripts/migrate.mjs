@@ -52,6 +52,13 @@ Lieblingsserie: The OA
 Lieblingsfilme: Interstellar, All of Us Strangers, Chihiros Reise ins Zauberland
 Lieblingsbands: Fontaines D.C., Wunderhorse', 0),
     ('ueber-mich-playlist', '', 0)`],
+  // Read and heart counts per post, counted by the reader's browser (no addresses stored).
+  [7, `ALTER TABLE posts
+    ADD COLUMN views INT UNSIGNED NOT NULL DEFAULT 0,
+    ADD COLUMN likes INT UNSIGNED NOT NULL DEFAULT 0`],
+  // Yannick's playlist for the music drawer, unless one was already set in the admin.
+  [8, `UPDATE pages SET body = 'https://open.spotify.com/playlist/3OUBLYrhXBIxw4NhYPbL4q'
+    WHERE slug = 'ueber-mich-playlist' AND body = ''`],
 ];
 
 const db = await connect();

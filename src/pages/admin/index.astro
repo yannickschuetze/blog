@@ -29,7 +29,7 @@ const messages: Record<string, string> = {
               {p.status === 'published' ? <span class="badge">Online</span> : <span class="badge draft">Entwurf</span>}
             </span>
             <span class="m">
-              {SECTIONS[p.section].label} · {fmtDate(p.date)}{p.placeholder && ' · Platzhalter'}{!p.drawing && p.drawingIdea && ' · Zeichnung fehlt'}
+              {SECTIONS[p.section].label} · {fmtDate(p.date)}{p.placeholder && ' · Platzhalter'}{!p.drawing && p.drawingIdea && ' · Zeichnung fehlt'}{p.status === 'published' && ` · ${p.views}× gelesen · ${p.likes} ${p.likes === 1 ? 'Herz' : 'Herzen'}`}
             </span>
           </a>
         </li>
